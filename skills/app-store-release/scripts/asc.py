@@ -9,6 +9,7 @@ Credentials never live in this file. They are read from ~/.appstoreconnect/confi
 Every write command takes --dry-run, which prints the requests instead of sending them.
 
   python3 asc.py apps
+  python3 asc.py project <app> [--root <dir> ...]   finds the Expo project folder for the app
   python3 asc.py status <app> [--version 1.4.0]
   python3 asc.py new-version <app> 1.4.0 [--release manual|after-approval]
   python3 asc.py meta-pull <app> --out meta.json [--version 1.4.0]
@@ -164,8 +165,11 @@ def find_version(app_id, version=None):
 def app_info(app_id):
     infos = get_all(f"/v1/apps/{app_id}/appInfos")
     # the editable appInfo is the one not READY_FOR_DISTRIBUTION when a version is in progress
+    # (Apple reports the live one as appStoreState READY_FOR_SALE and state READY_FOR_DISTRIBUTION; check both)
+    live = {"READY_FOR_DISTRIBUTION", "READY_FOR_SALE"}
     for i in infos:
-        if i["attributes"].get("appStoreState") != "READY_FOR_DISTRIBUTION":
+        at = i["attributes"]
+        if at.get("appStoreState") not in live and at.get("state") not in live:
             return i
     return infos[0]
 
@@ -578,7 +582,7 @@ def cmd_project(a):
     """Find the Expo project folder whose ios.bundleIdentifier matches the app."""
     app = find_app(a.app)
     bid = app["attributes"]["bundleId"]
-    roots = [os.path.expanduser("~/Projects"), "/Volumes/PGExtHD"] + (a.root or [])
+    roots = [os.path.expanduser("~/Projects"), os.path.expanduser("~/Developer"), os.getcwd()] + (a.root or [])
     hits = []
     for root in roots:
         for dirpath, dirs, files in os.walk(root):
@@ -650,9 +654,12 @@ def cmd_check(a, quiet=False):
     problems = []
     if not get(f"/v1/appStoreVersions/{v['id']}/build").get("data"):
         problems.append("no build attached")
+    # Apple does not accept What's New on an app's first version, so it is only required once there is an earlier one.
+    first_version = len(get_all(f"/v1/apps/{app['id']}/appStoreVersions")) <= 1
+    need = ("description", "keywords") if first_version else ("description", "keywords", "whatsNew")
     for loc in get_all(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations"):
         at = loc["attributes"]
-        miss = [k for k in ("description", "keywords", "whatsNew") if not at.get(k)]
+        miss = [k for k in need if not at.get(k)]
         if miss:
             problems.append(f"{at['locale']}: missing {', '.join(miss)}")
         sets = get_all(f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")

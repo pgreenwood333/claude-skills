@@ -3,18 +3,16 @@
 //   node render_device.mjs --screen cap.png --out phone.png [--rotY -28 --rotX 8 --rotZ 0
 //        --width 1800 --height 2800 --fov 22 --distance 6.2 --frameColor '#c9c9ce']
 //
-// Uses Playwright's Chromium (headless WebGL). Set PLAYWRIGHT_PKG to a node_modules dir that
-// has `playwright` (default: /Volumes/PGExtHD/tools/appscreen-mcp/mcp-server/node_modules) and
-// PLAYWRIGHT_BROWSERS_PATH to where Chromium lives (default /Volumes/PGExtHD/ms-playwright).
+// Uses Playwright (headless WebGL). `playwright` is resolved from this folder like any Node import, or set
+// PLAYWRIGHT_PKG to a node_modules dir that has it. PLAYWRIGHT_BROWSERS_PATH works as usual.
 import { createRequire } from 'module';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-process.env.PLAYWRIGHT_BROWSERS_PATH ||= '/Volumes/PGExtHD/ms-playwright';
-const pkgDir = process.env.PLAYWRIGHT_PKG || '/Volumes/PGExtHD/tools/appscreen-mcp/mcp-server/node_modules';
-const require = createRequire(path.join(pkgDir, 'x.js'));
+const pkgDir = process.env.PLAYWRIGHT_PKG;
+const require = createRequire(pkgDir ? path.join(pkgDir, 'x.js') : import.meta.url);
 const { chromium } = require('playwright');
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, arr) =>

@@ -1,36 +1,56 @@
-"""Push screenshots + localized metadata to App Store Connect.
+#!/usr/bin/env python3
+"""Push screenshots and localized metadata to App Store Connect.
 
 Usage:
-  PYTHONPATH=/Volumes/PGExtHD/pydeps python3 scripts/store-screenshots/asc_push.py status
-  PYTHONPATH=/Volumes/PGExtHD/pydeps python3 scripts/store-screenshots/asc_push.py push [locale ...]
+  python3 asc_push.py status --app <apple id>
+  python3 asc_push.py push --app <apple id> --shots <dir> [--meta metadata.json] [locale ...]
 
-Reads metadata.json (per-locale text + which screenshots folder to use) and
-screenshots/appstore/<folder>/0N.png. Targets the app's editable version
-(PREPARE_FOR_SUBMISSION etc.). Replaces the 6.9" iPhone screenshot set.
+  --shots   folder holding one sub-folder per screenshot set, each with 01.png, 02.png ... (popout_render.py's --out)
+  --meta    optional metadata.json: {"en-US": {"screenshots": "en-US", "name": ..., "subtitle": ..., "description": ...,
+            "keywords": ..., "promotionalText": ..., "whatsNew": ...}, ...}. The text fields are sent only when "name"
+            is present. Without --meta, each sub-folder of --shots named like a locale (en-US, es-MX ...) is uploaded
+            to that locale, screenshots only.
+
+The existing screenshots of each set are deleted before the new ones upload (Apple caps a set at 10). If an upload
+fails partway, fix the cause and run push again for that locale.
+
+Targets the app's editable version (Prepare for Submission and similar). Replaces each locale's 6.9" iPhone
+screenshot set. Credentials: ~/.appstoreconnect/config.json = {"issuer_id": "...", "key_id": "..."} with the key at
+~/.appstoreconnect/private_keys/AuthKey_<key_id>.p8 (App Manager role), or the env vars ASC_ISSUER_ID, ASC_KEY_ID and
+ASC_KEY_PATH. Needs: pip install pyjwt cryptography requests
 """
-import hashlib, json, os, sys, time
+import argparse, hashlib, json, os, sys, time
 import jwt, requests
 
-ISSUER = "<YOUR_ASC_ISSUER_ID>"
-KEY_ID = "<YOUR_ASC_KEY_ID>"
-KEY_PATH = os.path.expanduser(f"~/.appstoreconnect/private_keys/AuthKey_{KEY_ID}.p8")
-APP_ID = "6799964411"
 API = "https://api.appstoreconnect.apple.com/v1"
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
-SHOT_TYPE = "APP_IPHONE_67"  # 6.9"/6.7" slot; accepts 1320x2868
+SHOT_TYPE = "APP_IPHONE_67"  # the 6.9"/6.7" slot; accepts 1320x2868
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED",
             "METADATA_REJECTED", "WAITING_FOR_REVIEW", "INVALID_BINARY"}
-
+APP_ID = None
 _tok = {"t": None, "exp": 0}
+
+
+def credentials():
+    cfg_path = os.path.expanduser("~/.appstoreconnect/config.json")
+    cfg = json.load(open(cfg_path)) if os.path.exists(cfg_path) else {}
+    issuer = os.environ.get("ASC_ISSUER_ID") or cfg.get("issuer_id")
+    key_id = os.environ.get("ASC_KEY_ID") or cfg.get("key_id")
+    if not (issuer and key_id):
+        sys.exit("Missing credentials: create ~/.appstoreconnect/config.json or set ASC_ISSUER_ID and ASC_KEY_ID.")
+    key_path = os.environ.get("ASC_KEY_PATH") or cfg.get("key_path") or os.path.expanduser(
+        f"~/.appstoreconnect/private_keys/AuthKey_{key_id}.p8")
+    if not os.path.exists(key_path):
+        sys.exit(f"API key file not found: {key_path}")
+    return issuer, key_id, key_path
 
 
 def token():
     if time.time() > _tok["exp"] - 60:
+        issuer, key_id, key_path = credentials()
         exp = int(time.time()) + 1100
-        _tok["t"] = jwt.encode({"iss": ISSUER, "exp": exp, "aud": "appstoreconnect-v1"},
-                               open(KEY_PATH).read(), algorithm="ES256",
-                               headers={"kid": KEY_ID, "typ": "JWT"})
+        _tok["t"] = jwt.encode({"iss": issuer, "exp": exp, "aud": "appstoreconnect-v1"},
+                               open(key_path).read(), algorithm="ES256",
+                               headers={"kid": key_id, "typ": "JWT"})
         _tok["exp"] = exp
     return _tok["t"]
 
@@ -42,10 +62,13 @@ def call(method, path, **kw):
             r = requests.request(method, url, headers={"Authorization": f"Bearer {token()}"},
                                  timeout=60, **kw)
         except requests.exceptions.RequestException:
-            if attempt == 4: raise
-            time.sleep(2 ** attempt); continue
+            if attempt == 4:
+                raise
+            time.sleep(2 ** attempt)
+            continue
         if r.status_code in (429, 500, 502, 503, 504) and attempt < 4:
-            time.sleep(int(r.headers.get("Retry-After", 2 ** attempt))); continue
+            time.sleep(int(r.headers.get("Retry-After", 2 ** attempt)))
+            continue
         break
     if r.status_code >= 400:
         raise SystemExit(f"{method} {path} -> {r.status_code}\n{r.text[:1500]}")
@@ -89,8 +112,9 @@ def status():
 
 
 def upload_shots(loc_id, folder):
-    files = sorted(f for f in os.listdir(os.path.join(ROOT, "screenshots/appstore", folder))
-                   if f.endswith(".png") and f[:2].isdigit())
+    files = sorted(f for f in os.listdir(folder) if f.endswith(".png") and f[:2].isdigit())
+    if not files:
+        raise SystemExit(f"No 01.png, 02.png ... in {folder}")
     sets = call("GET", f"/appStoreVersionLocalizations/{loc_id}/appScreenshotSets")["data"]
     s = next((x for x in sets if x["attributes"]["screenshotDisplayType"] == SHOT_TYPE), None)
     if s:
@@ -103,15 +127,15 @@ def upload_shots(loc_id, folder):
                 "data": {"type": "appStoreVersionLocalizations", "id": loc_id}}}}})["data"]
     ids = []
     for f in files:
-        path = os.path.join(ROOT, "screenshots/appstore", folder, f)
-        data = open(path, "rb").read()
+        data = open(os.path.join(folder, f), "rb").read()
         shot = call("POST", "/appScreenshots", json={"data": {
-            "type": "appScreenshots", "attributes": {"fileName": f"{folder}-{f}", "fileSize": len(data)},
+            "type": "appScreenshots",
+            "attributes": {"fileName": f"{os.path.basename(folder)}-{f}", "fileSize": len(data)},
             "relationships": {"appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": s["id"]}}}}})["data"]
         for op in shot["attributes"]["uploadOperations"]:
             part = data[op["offset"]:op["offset"] + op["length"]]
             h = {x["name"]: x["value"] for x in op.get("requestHeaders", [])}
-            r = requests.request(op["method"], op["url"], headers=h, data=part)
+            r = requests.request(op["method"], op["url"], headers=h, data=part, timeout=120)
             if r.status_code >= 400:
                 raise SystemExit(f"upload part failed {r.status_code} {r.text[:300]}")
         call("PATCH", f'/appScreenshots/{shot["id"]}', json={"data": {
@@ -124,21 +148,20 @@ def upload_shots(loc_id, folder):
     return ids
 
 
-def push(locales):
-    meta = json.load(open(os.path.join(HERE, "metadata.json")))
+def push(meta, shots_dir, locales):
     v = editable_version()
     vlocs = {l["attributes"]["locale"]: l for l in
              call("GET", f'/appStoreVersions/{v["id"]}/appStoreVersionLocalizations')["data"]}
-    base = vlocs["en-US"]["attributes"]
+    base = vlocs.get("en-US", next(iter(vlocs.values())))["attributes"]
     info = editable_appinfo()
     ilocs = {l["attributes"]["locale"]: l for l in
              call("GET", f'/appInfos/{info["id"]}/appInfoLocalizations')["data"]}
-    privacy = ilocs["en-US"]["attributes"].get("privacyPolicyUrl")
+    privacy = next(iter(ilocs.values()))["attributes"].get("privacyPolicyUrl") if ilocs else None
     for loc in locales:
         m = meta[loc]
         print(loc)
         if "name" in m:
-            iattrs = {"name": m["name"], "subtitle": m["subtitle"], "privacyPolicyUrl": privacy}
+            iattrs = {"name": m["name"], "subtitle": m.get("subtitle"), "privacyPolicyUrl": privacy}
             if loc in ilocs:
                 call("PATCH", f'/appInfoLocalizations/{ilocs[loc]["id"]}', json={"data": {
                     "type": "appInfoLocalizations", "id": ilocs[loc]["id"], "attributes": iattrs}})
@@ -150,7 +173,7 @@ def push(locales):
             # creating an appInfoLocalization auto-creates the version localization
             vlocs = {l["attributes"]["locale"]: l for l in
                      call("GET", f'/appStoreVersions/{v["id"]}/appStoreVersionLocalizations')["data"]}
-            vattrs = {k: m[k] for k in ("description", "keywords", "promotionalText", "whatsNew")}
+            vattrs = {k: m[k] for k in ("description", "keywords", "promotionalText", "whatsNew") if k in m}
             vattrs["supportUrl"] = base.get("supportUrl")
             if base.get("marketingUrl"):
                 vattrs["marketingUrl"] = base["marketingUrl"]
@@ -162,13 +185,37 @@ def push(locales):
                     "type": "appStoreVersionLocalizations", "attributes": {"locale": loc, **vattrs},
                     "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}}})["data"]
             print("  description/keywords/whatsNew set")
-        upload_shots(vlocs[loc]["id"], m["screenshots"])
+        if loc not in vlocs:
+            raise SystemExit(f"{loc} has no version localization; add \"name\" to its metadata to create it")
+        upload_shots(vlocs[loc]["id"], os.path.join(shots_dir, m.get("screenshots", loc)))
+
+
+def main():
+    global APP_ID
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["status", "push"])
+    ap.add_argument("--app", required=True, help="the app's Apple ID (the number in its App Store Connect URL)")
+    ap.add_argument("--shots", help="folder with one sub-folder of 01.png ... per screenshot set")
+    ap.add_argument("--meta")
+    ap.add_argument("locales", nargs="*")
+    a = ap.parse_args()
+    APP_ID = a.app
+    if a.cmd == "status":
+        status()
+        return
+    if not a.shots:
+        ap.error("push needs --shots")
+    if a.meta:
+        meta = json.load(open(a.meta, encoding="utf-8"))
+    else:
+        meta = {d: {"screenshots": d} for d in sorted(os.listdir(a.shots))
+                if os.path.isdir(os.path.join(a.shots, d)) and len(d) >= 2 and d[:2].isalpha()}
+    locales = a.locales or [k for k in meta if not k.startswith("_")]
+    unknown = [l for l in locales if l not in meta]
+    if unknown:
+        sys.exit(f"No screenshots or metadata for: {', '.join(unknown)}")
+    push(meta, a.shots, locales)
 
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
-    if cmd == "status":
-        status()
-    elif cmd == "push":
-        meta = json.load(open(os.path.join(HERE, "metadata.json")))
-        push(sys.argv[2:] or [k for k in meta if not k.startswith("_")])
+    main()

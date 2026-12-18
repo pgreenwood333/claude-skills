@@ -5,7 +5,7 @@ description: "Ship an iOS app update end to end through the App Store Connect AP
 
 # App Store release
 
-One request ("new version of Brown Noise with the sleep timer, ship it") becomes a submitted update. The script
+One request ("new version of my sleep app with the timer feature, ship it") becomes a submitted update. The script
 `scripts/asc.py` (call it `$A`) does every App Store Connect call; you write the words and run the steps in order.
 Run `python3 $A --help` for all commands. Every write command accepts `--dry-run`.
 
@@ -15,7 +15,8 @@ EAS CLI logged in (`eas whoami`). Never print or commit key contents.
 
 ## 1. Understand the request (ask only what you cannot find)
 
-- App: match by name with `python3 $A apps`. Project folder: `python3 $A project "<app>"`.
+- App: match by name with `python3 $A apps`. Project folder: `python3 $A project "<app>"` (looks in ~/Projects,
+  ~/Developer and the current folder; add `--root <dir>` for anywhere else).
 - Version: what the user said, else bump the live version (bug fixes: patch, features: minor). `python3 $A status "<app>"`.
 - What changed: from the user, else from the project's git log since the last release commit or tag. This becomes
   What's New.
@@ -71,7 +72,7 @@ false, so only before it has subscribers). Offline tests: `cd scripts && python3
    (`appVersionSource: remote`, `autoIncrement`), so do not touch them.
 2. `eas.json` must have `submit.production.ios.ascAppId` set to the app's Apple ID, or auto-submit stops to ask.
    Add it if missing.
-3. Keep caches off the internal disk: `export npm_config_cache=/Volumes/PGExtHD/npm-cache TMPDIR=/Volumes/PGExtHD/tmp`.
+3. If the internal disk is short on space, point caches at another drive first (`export npm_config_cache=<dir> TMPDIR=<dir>`).
 4. `python3 $A build "<project dir>"` (EAS cloud build with `--auto-submit --no-wait`). Note the build page URL.
 5. `python3 $A build-wait "<app>" --version <x.y.z>`: run it in the background; a build plus Apple processing takes
    about 20-45 minutes. It also answers the export-compliance question (standard encryption only).

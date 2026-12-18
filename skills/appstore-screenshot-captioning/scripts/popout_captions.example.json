@@ -1,128 +1,135 @@
 {
-  "en-English": {
-    "01": [
-      "[Free Up Storage]|in Minutes",
-      "Find duplicates, similar photos, big videos and screenshots"
-    ],
-    "02": [
-      "Delete [Duplicate Photos]",
-      "We pick the best shot, you clear the rest"
-    ],
-    "03": [
-      "Merge [Duplicate Contacts]",
-      "Combine repeat cards into one clean entry"
-    ],
-    "04": [
-      "Easy on the Eyes in [Dark Mode]",
-      "Dark, Light or System — in 7 languages"
-    ]
+  "_help": "Example for a made-up habit tracker. style: title_style is \"accent\" (two-tone keyword) or \"tag\" (keyword blown up on a tilted tag); full_battery repaints the battery and signal icons full; font_dir if SF Pro is not in /Library/Fonts. Colors are hex. slides: one entry per slide, in order. A phone slide has capture (file name without .png under --captures/<locale>/ or --captures/) and pops: [x0, y0, x1, y1, corner_radius, target_width, optional_y_nudge] in capture pixels. A cards slide has kind \"cards\" and cards: [{icon (SF Symbol name, PNG in --symbols), name, line, chips (optional list), muted (optional, quiet badge)}]. captions: per locale, one [title, subtitle] per slide; [brackets] mark the keyword, | forces a line break. A cards slide's caption may add a third item: that locale's own cards list (otherwise every locale shows the slide's cards).",
+  "style": {
+    "title_style": "tag",
+    "background": "#23302A",
+    "text": "#F1EEE6",
+    "accent": "#E8C547",
+    "subtitle": "#B8C2BA",
+    "tag_text": "#16201B",
+    "bezel": "#0B0F0D",
+    "rim": "#4D5C54",
+    "full_battery": true
   },
-  "es-Spanish": {
-    "01": [
-      "[Libera espacio]|en minutos",
-      "Limpia el almacenamiento de tu iPhone: duplicados, fotos similares y videos pesados"
+  "slides": [
+    {
+      "capture": "today",
+      "pops": [
+        [
+          72,
+          420,
+          1134,
+          900,
+          60,
+          1150
+        ]
+      ]
+    },
+    {
+      "capture": "streak",
+      "pops": [
+        [
+          40,
+          700,
+          1166,
+          1260,
+          50,
+          1200
+        ]
+      ]
+    },
+    {
+      "kind": "cards",
+      "cards": [
+        {
+          "icon": "figure.walk",
+          "name": "Walk",
+          "line": "Hit your step goal",
+          "chips": [
+            "8,000 steps"
+          ]
+        },
+        {
+          "icon": "book.fill",
+          "name": "Read",
+          "line": "Ten pages before bed",
+          "chips": [
+            "10 pages",
+            "Any book"
+          ]
+        },
+        {
+          "icon": "drop.fill",
+          "name": "Water",
+          "line": "Eight glasses a day"
+        },
+        {
+          "icon": "moon.fill",
+          "name": "Rest",
+          "line": "A day off still counts",
+          "muted": true
+        }
+      ]
+    }
+  ],
+  "captions": {
+    "en-US": [
+      [
+        "[Habit Tracker]|That Sticks",
+        "Small daily goals you actually keep"
+      ],
+      [
+        "Never Break Your [Streak]",
+        "See every day you showed up"
+      ],
+      [
+        "Every [Habit] in One Place",
+        "Pick the ones that fit your day"
+      ]
     ],
-    "02": [
-      "Borra [fotos duplicadas]",
-      "Elegimos la mejor, tú borras el resto"
-    ],
-    "03": [
-      "Limpia [contactos duplicados]",
-      "Junta los repetidos en un solo contacto"
-    ],
-    "04": [
-      "Descansa la vista con el [modo oscuro]",
-      "Oscuro, claro o del sistema, en 7 idiomas"
-    ]
-  },
-  "pt-Portuguese": {
-    "01": [
-      "[Libere espaço]|em minutos",
-      "Limpe o armazenamento do celular: fotos duplicadas, semelhantes e vídeos grandes"
-    ],
-    "02": [
-      "Apague [fotos duplicadas]",
-      "Escolhemos a melhor, você apaga o resto"
-    ],
-    "03": [
-      "Junte [contatos duplicados]",
-      "Sua agenda limpa, sem contatos repetidos"
-    ],
-    "04": [
-      "Mais conforto no [modo escuro]",
-      "Escuro, claro ou do sistema, em 7 idiomas"
-    ]
-  },
-  "de-German": {
-    "01": [
-      "[Handy aufräumen]|in Minuten",
-      "Mehr Speicherplatz: Duplikate, ähnliche Fotos, große Videos und Screenshots"
-    ],
-    "02": [
-      "[Doppelte Fotos] löschen",
-      "Wir finden das Beste, du löschst den Rest"
-    ],
-    "03": [
-      "[Doppelte Kontakte] zusammenführen",
-      "Aus mehreren Einträgen wird einer"
-    ],
-    "04": [
-      "Angenehm im [Dunkelmodus]",
-      "Dunkel, hell oder System – in 7 Sprachen"
-    ]
-  },
-  "ru-Russian": {
-    "01": [
-      "[Освободите память]|за минуты",
-      "Найдите дубликаты, похожие фото, большие видео и скриншоты"
-    ],
-    "02": [
-      "Удаляйте [дубликаты фото]",
-      "Мы выберем лучший, остальное удалите"
-    ],
-    "03": [
-      "Объединяйте [дубликаты контактов]",
-      "Все повторы — в одну карточку"
-    ],
-    "04": [
-      "Удобно в [тёмной теме]",
-      "Тёмная, светлая или системная тема"
-    ]
-  },
-  "ro-Romanian": {
-    "01": [
-      "[Eliberează spațiu]|în câteva minute",
-      "Curăță telefonul: duplicate, poze similare și videoclipuri mari"
-    ],
-    "02": [
-      "Șterge [pozele duplicate]",
-      "Alegem cea mai bună poză, tu ștergi restul"
-    ],
-    "03": [
-      "Unește [contactele duplicate]",
-      "Combină dublurile într-un singur contact"
-    ],
-    "04": [
-      "[Modul întunecat]|pentru ochi odihniți",
-      "Întunecat, luminos sau sistem, în 7 limbi"
-    ]
-  },
-  "pl-Polish": {
-    "01": [
-      "[Zwolnij miejsce]|w kilka minut",
-      "Znajdź duplikaty, podobne zdjęcia, duże filmy i zrzuty ekranu"
-    ],
-    "02": [
-      "Usuń [zduplikowane zdjęcia]",
-      "Zostawiamy najlepsze, resztę usuwasz"
-    ],
-    "03": [
-      "Połącz [zduplikowane kontakty]",
-      "Jeden kontakt zamiast kilku powtórzeń"
-    ],
-    "04": [
-      "Wygodnie w [trybie ciemnym]",
-      "Ciemny, jasny lub systemowy – w 7 językach"
+    "es-MX": [
+      [
+        "[Rastreador de hábitos]|que sí funciona",
+        "Metas diarias pequeñas que sí cumples"
+      ],
+      [
+        "No rompas tu [racha]",
+        "Mira cada día que cumpliste"
+      ],
+      [
+        "Cada [hábito] en un lugar",
+        "Elige los que van con tu día",
+        [
+          {
+            "icon": "figure.walk",
+            "name": "Caminar",
+            "line": "Cumple tu meta de pasos",
+            "chips": [
+              "8,000 pasos"
+            ]
+          },
+          {
+            "icon": "book.fill",
+            "name": "Leer",
+            "line": "Diez páginas antes de dormir",
+            "chips": [
+              "10 páginas",
+              "Cualquier libro"
+            ]
+          },
+          {
+            "icon": "drop.fill",
+            "name": "Agua",
+            "line": "Ocho vasos al día"
+          },
+          {
+            "icon": "moon.fill",
+            "name": "Descanso",
+            "line": "Un día libre también cuenta",
+            "muted": true
+          }
+        ]
+      ]
     ]
   }
 }
