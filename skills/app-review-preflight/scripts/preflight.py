@@ -3,13 +3,14 @@
 
   python3 preflight.py project <expo project dir> [--config resolved.json]
   python3 preflight.py listing <app> [--version 1.2.0]
+  python3 preflight.py listing-text <app> [--version 1.2.0] --out listing.json   (the store text, for the code audit)
   python3 preflight.py all <expo project dir> <app> [--version 1.2.0] [--config resolved.json] [--json report.json]
 
 <app> = numeric Apple ID, bundle ID, or a unique part of the app name.
 
-`project` reads files only. `listing` only reads from App Store Connect (GET requests through the
-app-store-release skill's asc.py and its credentials) and fetches the listing's public URLs. Nothing is written
-anywhere except the optional --json report.
+`project` reads files only. `listing` and `listing-text` only read from App Store Connect (GET requests through
+asc_read.py next to this script; credentials in its header) and fetch the listing's public URLs. Nothing is written
+anywhere except the optional --json report and --out file.
 
 Each line is one of:
   FAIL    Apple is likely to reject or block submission on this. Fix it.
@@ -20,7 +21,7 @@ Exit code is 1 when anything FAILs. A clean run is not approval: the code audit 
 """
 import argparse, json, os, re, sys
 
-sys.dont_write_bytecode = True   # importing asc.py must not write into the other skill's folder
+sys.dont_write_bytecode = True   # keep the skill folder free of __pycache__
 
 RES = []
 ORDER = {"FAIL": 0, "WARN": 1, "MANUAL": 2, "PASS": 3}
@@ -374,14 +375,14 @@ AGE_OPTIONAL = {"developerAgeRatingInfoUrl", "gracRatingClassificationNumber", "
 
 
 def load_asc():
-    here = os.path.dirname(os.path.abspath(__file__))
-    for d in (os.path.join(here, "..", "..", "app-store-release", "scripts"),
-              os.path.expanduser("~/.claude/skills/app-store-release/scripts")):
-        if os.path.exists(os.path.join(d, "asc.py")):
-            sys.path.insert(0, d)
-            import asc
-            return asc
-    return None
+    """The read-only App Store Connect helper that ships next to this script."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    try:
+        import asc_read
+    except ImportError as e:   # pyjwt or requests missing
+        add("MANUAL", "listing", f"App Store Connect was not checked: {e}. Run: pip install pyjwt cryptography requests")
+        return None
+    return asc_read
 
 
 def try_get(asc, path, **params):
@@ -398,7 +399,6 @@ def attrs(resp):
 def scan_listing(app_q, version=None):
     asc = load_asc()
     if not asc:
-        add("MANUAL", "listing", "The app-store-release skill (asc.py) was not found, so App Store Connect was not checked.")
         return
     import requests
     app = asc.find_app(app_q)
@@ -570,12 +570,31 @@ def check_product(asc, p, loc_path, shot_path, first):
     if problems:
         add("FAIL", "products", f"{pid}: {'; '.join(problems)}.")
     elif state == "READY_TO_SUBMIT":
-        add("PASS", "products", f"{pid} is ready and has never been reviewed. The first subscription and the first in-app purchase an app ever offers must be submitted together with a new app version (asc.py submit does that); later ones can go alone.")
+        add("PASS", "products", f"{pid} is ready and has never been reviewed. The first subscription and the first in-app purchase an app ever offers must be submitted together with a new app version (App Store Connect offers them on the version page); later ones can go alone.")
     else:
         add("PASS", "products", f"{pid}: {state}.")
 
 
 # ------------------------------------------------------------------ main
+
+def listing_text(app_q, version, out):
+    """Every locale's name, subtitle, description, keywords, promo text and What's New, as JSON."""
+    asc = load_asc()
+    if not asc:
+        sys.exit("App Store Connect helper unavailable (see the MANUAL line above).")
+    app = asc.find_app(app_q)
+    v = asc.find_version(app["id"], version)
+    info = asc.app_info(app["id"])
+    names = {l["attributes"]["locale"]: l["attributes"] for l in asc.get_all(f"/v1/appInfos/{info['id']}/appInfoLocalizations")}
+    data = {"app": app["attributes"]["name"], "version": v["attributes"]["versionString"], "locales": {}}
+    for l in asc.get_all(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations"):
+        at, loc = l["attributes"], l["attributes"]["locale"]
+        n = names.get(loc, {})
+        data["locales"][loc] = {"name": n.get("name"), "subtitle": n.get("subtitle"), **{k: at.get(k) for k in (
+            "description", "keywords", "promotionalText", "whatsNew", "supportUrl", "marketingUrl")}}
+    json.dump(data, open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(f"wrote {len(data['locales'])} locales of {data['app']} {data['version']} to {out}")
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -587,7 +606,11 @@ def main():
     for x in sp.choices.values():
         x.add_argument("--json", help="also write the findings to this file")
         x.add_argument("--quiet-pass", action="store_true", help="do not print PASS lines")
+    p = sp.add_parser("listing-text"); p.add_argument("app"); p.add_argument("--version"); p.add_argument("--out", required=True)
     a = ap.parse_args()
+    if a.cmd == "listing-text":
+        listing_text(a.app, a.version, a.out)
+        return
     if a.cmd in ("project", "all"):
         scan_project(a.dir, a.config)
     if a.cmd in ("listing", "all"):

@@ -1,6 +1,6 @@
 ---
 name: app-review-preflight
-description: Pre-submission App Store review check for an iOS app (built for Expo / React Native) - audits the code, the App Store listing, the in-app purchases and the App Review notes against Apple's App Review Guidelines so the app passes review the first time. Use it before ANY first submission or update goes to App Review, when someone asks "is this ready to submit", "will Apple approve this", "check my app against the guidelines", "preflight", "review check", "make sure we don't get rejected", after adding a paywall, a permission, an SDK, AI features or accounts, and when replying to or fixing an App Store rejection. Run it before the app-store-release skill's submit step.
+description: Pre-submission App Store review check for an iOS app (built for Expo / React Native) - audits the code, the App Store listing, the in-app purchases and the App Review notes against Apple's App Review Guidelines so the app passes review the first time. Use it before ANY first submission or update goes to App Review, when someone asks "is this ready to submit", "will Apple approve this", "check my app against the guidelines", "preflight", "review check", "make sure we don't get rejected", after adding a paywall, a permission, an SDK, AI features or accounts, and when replying to or fixing an App Store rejection. Run it before submitting for review.
 ---
 
 # App Review preflight
@@ -20,10 +20,11 @@ Passing this check is not a promise of approval. Reviewers use discretion, and t
 guideline number decides something, read the current text at https://developer.apple.com/app-store/review/guidelines/
 instead of trusting a number in this skill.
 
-The script, `scripts/preflight.py`, only reads: project files, App Store Connect (GET requests through the
-`app-store-release` skill's `asc.py`, same credentials), and the listing's public URLs. It needs that skill installed
-for the App Store Connect half; without it, only the project half runs. `asc.py` below means
-`python3 ~/.claude/skills/app-store-release/scripts/asc.py`.
+The script, `scripts/preflight.py`, only reads: project files, App Store Connect (GET requests through
+`scripts/asc_read.py`), and the listing's public URLs. The App Store Connect half needs an API key: put
+`{"issuer_id": "...", "key_id": "..."}` in `~/.appstoreconnect/config.json` and the key file at
+`~/.appstoreconnect/private_keys/AuthKey_<key_id>.p8` (create it in App Store Connect > Users and Access >
+Integrations), and `pip install pyjwt cryptography requests`. Without a key, the project half still runs.
 
 ## 1. Write the app brief
 
@@ -73,7 +74,8 @@ wrote the code reads what they meant, not what is there. Ask for:
 
 Also have it read the listing text against the code and flag every claim the build does not deliver, and every
 figure that can go stale. Pull the text to a file first and hand the reviewer the path:
-`asc.py meta-pull "<app>" --out /tmp/listing.json` (it reads only).
+`python3 ~/.claude/skills/app-review-preflight/scripts/preflight.py listing-text "<app>" --out /tmp/listing.json`
+(it reads only).
 
 ## 4. Fix, then back-check the fixes
 
@@ -94,7 +96,7 @@ Work through the script's `listing`, `answers`, `review` and `products` lines, p
 - **Regulated medical device** question and **EU trader status**.
 - **Products**: each has a display name, description, price and a review screenshot of the paywall. An app's first
   subscription and first in-app purchase must be submitted together with an app version; later ones can be
-  submitted alone. `asc.py submit` queues every ready product with the version.
+  submitted alone; add them to the version on its App Store Connect page before submitting.
 - **Name, subtitle, keywords**: no Apple trademarks (iPhone, iPad, iCloud...) and no competitor brands in any of
   the three, in any language. Descriptive use in the description is fine.
 
@@ -115,8 +117,8 @@ login, a working demo account goes in the demo-account fields.
 ## 7. Gate and report
 
 Submit only when: the script has no FAIL, every WARN is fixed or explained, the audit's must-fix list is empty, the
-back-check found nothing blocking, and `asc.py check "<app>" --version <x.y.z>` says ready. Submitting is the user's
-call; ask before it.
+back-check found nothing blocking, and a final `preflight.py listing "<app>" --version <x.y.z>` run is clean.
+Submitting is the user's call; ask before it.
 
 The exact build being submitted should have been run on a real iPhone, start to finish, with a sandbox purchase. If
 it has not, that does not block "Ready to submit: yes", but it goes first under "Not verified" and the user decides.
