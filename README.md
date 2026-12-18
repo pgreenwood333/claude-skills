@@ -7,7 +7,6 @@ This repo updates automatically whenever I change a published skill.
 |---|---|
 | [app-review-preflight](skills/app-review-preflight) | Pre-submission App Store review check for an iOS app (built for Expo / React Native) - audits the code, the App Store listing, the in-app purchases and the App Review notes against Apple's App Review Guidelines so the ap |
 | [appstore-screenshot-captioning](skills/appstore-screenshot-captioning) | Make App Store / Google Play screenshots — from raw iPhone captures to finished, localized, keyword-rich marketing slides (flat brand-colored background, a keyword title either two-tone or blown up on a tilted tag, devic |
-| [profile-notes-extractor](skills/profile-notes-extractor) | Pull the stacked notes in the profile view of DOT/roadway plan-profile sheets (drainage structure callouts like 337 B / STA. 337+36.00 / SS-2 REQ'D LT / TOP = / INV. =, drive, box culvert and bridge notes) into a Word do |
 
 ## Use
 
