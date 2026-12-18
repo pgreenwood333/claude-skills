@@ -10,5 +10,5 @@ This repo updates automatically whenever I change a published skill.
 
 ## Use
 
-These are published so people can see how they work. Copyright (c) 2026 Peyton Greenwood.
-All rights reserved: no permission is granted to copy, modify or redistribute them. See [LICENSE](LICENSE).
+Free to use under the MIT License (see [LICENSE](LICENSE)). To install one in Claude Code, copy its folder into
+`~/.claude/skills/`.
